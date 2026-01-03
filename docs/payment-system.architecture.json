@@ -1,0 +1,311 @@
+{
+    "$schema": "https://calm.finos.org/release/1.1/meta/calm.json",
+    "unique-id": "payment-system",
+    "name": "Payment Processing System",
+    "description": "A comprehensive payment processing system that handles customer payment requests, fraud detection, transaction processing, and notifications",
+    "metadata": [
+        {
+            "version": "1.0.0",
+            "created-by": "Architecture Team",
+            "created-date": "2026-01-03",
+            "environment": "production",
+            "business-domain": "Financial Services",
+            "criticality": "high"
+        }
+    ],
+    "nodes": [
+        {
+            "unique-id": "customer",
+            "node-type": "actor",
+            "name": "Customer",
+            "description": "External customer initiating payment transactions"
+        },
+        {
+            "unique-id": "payment-gateway",
+            "node-type": "service",
+            "name": "Payment Gateway",
+            "description": "API gateway that receives payment requests from customers and orchestrates the payment flow",
+            "interfaces": [
+                {
+                    "unique-id": "payment-gateway-api",
+                    "url": "https://api.payment.example.com/v1"
+                }
+            ],
+            "metadata": {
+                "version": "2.1.0",
+                "runtime": "Node.js 20",
+                "framework": "Express",
+                "replicas": 5,
+                "owner": "Payment Team"
+            }
+        },
+        {
+            "unique-id": "fraud-detection",
+            "node-type": "service",
+            "name": "Fraud Detection Service",
+            "description": "Real-time fraud detection and risk assessment service using machine learning models",
+            "interfaces": [
+                {
+                    "unique-id": "fraud-api",
+                    "host": "fraud.internal.local",
+                    "port": 8080
+                }
+            ],
+            "metadata": {
+                "version": "3.0.1",
+                "runtime": "Python 3.11",
+                "framework": "FastAPI",
+                "replicas": 3,
+                "owner": "Risk Team"
+            }
+        },
+        {
+            "unique-id": "payment-processor",
+            "node-type": "service",
+            "name": "Payment Processor",
+            "description": "Core service that processes approved payment transactions and communicates with external payment networks",
+            "interfaces": [
+                {
+                    "unique-id": "processor-api",
+                    "host": "processor.internal.local",
+                    "port": 9090
+                }
+            ],
+            "metadata": {
+                "version": "4.2.3",
+                "runtime": "Java 17",
+                "framework": "Spring Boot 3.1",
+                "replicas": 10,
+                "owner": "Payment Team"
+            }
+        },
+        {
+            "unique-id": "transaction-db",
+            "node-type": "database",
+            "name": "Transaction Database",
+            "description": "PostgreSQL database storing all payment transaction records and audit logs",
+            "interfaces": [
+                {
+                    "unique-id": "db-connection",
+                    "host": "txn-db.internal.local",
+                    "port": 5432
+                }
+            ],
+            "metadata": {
+                "version": "PostgreSQL 15",
+                "storage": "2TB SSD",
+                "backup-frequency": "15 minutes",
+                "retention-period": "7 years",
+                "owner": "Database Team"
+            }
+        },
+        {
+            "unique-id": "notification-service",
+            "node-type": "service",
+            "name": "Notification Service",
+            "description": "Service that sends payment confirmation and failure notifications to customers via email and SMS",
+            "interfaces": [
+                {
+                    "unique-id": "notification-api",
+                    "host": "notify.internal.local",
+                    "port": 8081
+                }
+            ],
+            "metadata": {
+                "version": "1.5.0",
+                "runtime": "Go 1.21",
+                "replicas": 3,
+                "owner": "Platform Team"
+            }
+        }
+    ],
+    "relationships": [
+        {
+            "unique-id": "customer-to-gateway",
+            "description": "Submits payment requests to",
+            "relationship-type": {
+                "interacts": {
+                    "actor": "customer",
+                    "nodes": ["payment-gateway"]
+                }
+            }
+        },
+        {
+            "unique-id": "gateway-to-fraud",
+            "description": "Sends transaction details for risk assessment to",
+            "relationship-type": {
+                "connects": {
+                    "source": {
+                        "node": "payment-gateway",
+                        "interfaces": ["payment-gateway-api"]
+                    },
+                    "destination": {
+                        "node": "fraud-detection",
+                        "interfaces": ["fraud-api"]
+                    }
+                }
+            },
+            "protocol": "HTTPS",
+            "metadata": {
+                "timeout": "2 seconds",
+                "retry-policy": "exponential-backoff",
+                "circuit-breaker": "enabled"
+            }
+        },
+        {
+            "unique-id": "gateway-to-processor",
+            "description": "Forwards approved transactions to",
+            "relationship-type": {
+                "connects": {
+                    "source": {
+                        "node": "payment-gateway",
+                        "interfaces": ["payment-gateway-api"]
+                    },
+                    "destination": {
+                        "node": "payment-processor",
+                        "interfaces": ["processor-api"]
+                    }
+                }
+            },
+            "protocol": "HTTPS",
+            "metadata": {
+                "timeout": "10 seconds",
+                "retry-policy": "retry-with-idempotency"
+            }
+        },
+        {
+            "unique-id": "processor-to-db",
+            "description": "Stores transaction records and retrieves transaction history from",
+            "relationship-type": {
+                "connects": {
+                    "source": {
+                        "node": "payment-processor",
+                        "interfaces": ["processor-api"]
+                    },
+                    "destination": {
+                        "node": "transaction-db",
+                        "interfaces": ["db-connection"]
+                    }
+                }
+            },
+            "protocol": "JDBC",
+            "metadata": {
+                "connection-pool-size": 50,
+                "connection-timeout": "30 seconds"
+            }
+        },
+        {
+            "unique-id": "fraud-to-db",
+            "description": "Logs fraud analysis results to",
+            "relationship-type": {
+                "connects": {
+                    "source": {
+                        "node": "fraud-detection",
+                        "interfaces": ["fraud-api"]
+                    },
+                    "destination": {
+                        "node": "transaction-db",
+                        "interfaces": ["db-connection"]
+                    }
+                }
+            },
+            "protocol": "JDBC"
+        },
+        {
+            "unique-id": "gateway-to-notification",
+            "description": "Triggers payment status notifications via",
+            "relationship-type": {
+                "connects": {
+                    "source": {
+                        "node": "payment-gateway",
+                        "interfaces": ["payment-gateway-api"]
+                    },
+                    "destination": {
+                        "node": "notification-service",
+                        "interfaces": ["notification-api"]
+                    }
+                }
+            },
+            "protocol": "HTTPS",
+            "metadata": {
+                "async": true,
+                "message-queue": "RabbitMQ"
+            }
+        }
+    ],
+    "flows": [
+        {
+            "unique-id": "successful-payment-flow",
+            "name": "Successful Payment Flow",
+            "description": "End-to-end flow for a successful payment transaction from customer submission to confirmation",
+            "transitions": [
+                {
+                    "relationship-unique-id": "customer-to-gateway",
+                    "sequence-number": 1,
+                    "description": "Customer submits payment request"
+                },
+                {
+                    "relationship-unique-id": "gateway-to-fraud",
+                    "sequence-number": 2,
+                    "description": "Gateway sends transaction for fraud check"
+                },
+                {
+                    "relationship-unique-id": "fraud-to-db",
+                    "sequence-number": 3,
+                    "description": "Fraud service logs analysis results"
+                },
+                {
+                    "relationship-unique-id": "gateway-to-processor",
+                    "sequence-number": 4,
+                    "description": "Gateway forwards approved transaction to processor"
+                },
+                {
+                    "relationship-unique-id": "processor-to-db",
+                    "sequence-number": 5,
+                    "description": "Processor stores completed transaction"
+                },
+                {
+                    "relationship-unique-id": "gateway-to-notification",
+                    "sequence-number": 6,
+                    "description": "Gateway triggers success notification to customer"
+                }
+            ],
+            "metadata": {
+                "sla": "< 3 seconds end-to-end",
+                "success-rate": "99.95%",
+                "average-throughput": "5000 transactions per second"
+            }
+        },
+        {
+            "unique-id": "fraud-rejection-flow",
+            "name": "Fraud Rejection Flow",
+            "description": "Flow when a transaction is rejected due to fraud detection",
+            "transitions": [
+                {
+                    "relationship-unique-id": "customer-to-gateway",
+                    "sequence-number": 1,
+                    "description": "Customer submits payment request"
+                },
+                {
+                    "relationship-unique-id": "gateway-to-fraud",
+                    "sequence-number": 2,
+                    "description": "Gateway sends transaction for fraud check"
+                },
+                {
+                    "relationship-unique-id": "fraud-to-db",
+                    "sequence-number": 3,
+                    "description": "Fraud service logs rejection with risk score"
+                },
+                {
+                    "relationship-unique-id": "gateway-to-notification",
+                    "sequence-number": 4,
+                    "description": "Gateway triggers rejection notification to customer"
+                }
+            ],
+            "metadata": {
+                "fraud-detection-rate": "98.5%",
+                "false-positive-rate": "0.3%"
+            }
+        }
+    ]
+}
